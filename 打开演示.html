@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>现场票务 · 离线演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11121a;color:#f5f2ee;font:16px system-ui,"Microsoft YaHei",sans-serif}header{border-bottom:1px solid #ffffff22}main,nav{max-width:1120px;margin:auto;padding:22px}nav{display:flex;align-items:center;gap:15px;flex-wrap:wrap}nav strong{color:#e2ff83;margin-right:auto;font-size:22px}.hero{background:radial-gradient(ellipse at 85% 25%,#703d75,transparent 58%),linear-gradient(125deg,#222937,#361f4c);padding:36px 28px;border-radius:24px;margin-bottom:22px}h1{font-size:clamp(32px,6vw,62px);margin:0 0 15px}p{line-height:1.5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}.card{background:#1d202b;border:1px solid #ffffff22;border-radius:16px;padding:18px;margin-bottom:14px}button,input{font:inherit;border:0;border-radius:8px;padding:9px 12px}button{background:#e2ff83;color:#1b2311;cursor:pointer;font-weight:700}nav button,.back{background:#36394a;color:white}button:disabled{background:#4e4558;color:white;cursor:default}input{background:#12141d;color:white;border:1px solid #ffffff40;max-width:100%}.muted{color:#cbc7d7}.stage{text-align:center;background:#623b74;border-radius:10px;padding:11px;margin:16px 0}.seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}.seats small{display:block}#status{min-height:1.5em;color:#e2ff83}h2{margin-top:0}
+</style>
+<header><nav aria-label="主导航"><strong>现场票务</strong><button data-page="home">演出</button><button data-page="orders">我的订单</button><button data-page="finance">营收示例</button></nav></header>
+<main>
+<p class="muted">离线交互演示 · 使用样例数据，刷新页面即可重置</p>
+<p id="status" role="status"></p>
+<div id="content"></div>
+</main>
+<script>
+const shows = [
+  {title:"夜游频率", artist:"潮汐电台", city:"香港", venue:"港湾剧场", time:"星期六 19:30"},
+  {title:"城市回声", artist:"远光乐队", city:"深圳", venue:"南岸音乐厅", time:"星期日 19:30"},
+  {title:"余音计划", artist:"白昼合奏", city:"广州", venue:"西岸演艺中心", time:"星期六 20:00"}
+];
+const tiers = [{name:"VIP",price:880,count:8},{name:"A",price:580,count:12},{name:"B",price:320,count:16}];
+const orders = [];
+const ledger = [];
+const labels = {held:"待支付",paid:"已支付",refunded:"已退票"};
+const content = document.querySelector("#content");
+const status = document.querySelector("#status");
+let page = "home";
+let showIndex = 0;
+let keyword = "";
+
+function render() {
+  if (page === "home") {
+    content.innerHTML = '<section class="hero"><h1>探索近期演出</h1><form id="search"><input name="q" aria-label="演出、艺人或城市" placeholder="演出、艺人或城市"> <button>搜索</button></form></section><div class="grid" id="shows"></div>';
+    document.querySelector('[name="q"]').value = keyword;
+    document.querySelector("#shows").innerHTML = shows.map((show,index) =>
+      [show.title,show.artist,show.city].some(value => value.includes(keyword))
+        ? `<article class="card"><p class="muted">${show.city} · ${show.time}</p><h2>${show.title}</h2><p>${show.artist} · ${show.venue}</p><p>¥320 起</p><button data-show="${index}">查看座位</button></article>`
+        : "").join("") || "<p>没有找到符合条件的演出。</p>";
+  } else if (page === "show") {
+    const show = shows[showIndex];
+    content.innerHTML = `<h1>${show.title}</h1><p>${show.artist} · ${show.city} · ${show.venue} · ${show.time}</p><div class="stage">舞台</div>` +
+      tiers.map(tier => `<section class="card"><h2>${tier.name} 档</h2><div class="seats">${Array.from({length:tier.count}, (_,index) => {
+        const seat = `${tier.name}-${String(index+1).padStart(2,"0")}`;
+        const current = orders.find(order => order.show === showIndex && order.seat === seat && order.state !== "refunded");
+        return `<button data-seat="${seat}" data-price="${tier.price}" ${current ? "disabled" : ""}>${seat}<small>${current ? (current.state === "paid" ? "售出" : "锁定") : "¥" + tier.price}</small></button>`;
+      }).join("")}</div></section>`).join("");
+  } else if (page === "orders") {
+    content.innerHTML = "<h1>我的订单</h1>" + (orders.map((order,index) => `<article class="card"><h2>${shows[order.show].title}</h2><p>${order.seat} · ¥${order.price} · ${labels[order.state]}</p>${order.state === "refunded" ? "" : `<button data-order="${index}">${order.state === "held" ? "模拟支付" : "模拟退票"}</button>`}</article>`).reverse().join("") || "<p>暂无订单。</p>");
+  } else {
+    const paid = ledger.filter(entry => entry.action === "PAY").reduce((sum,entry) => sum + entry.price,0);
+    const refunded = ledger.filter(entry => entry.action === "REFUND").reduce((sum,entry) => sum + entry.price,0);
+    content.innerHTML = `<h1>营收示例</h1><div class="card"><p>支付额 ¥${paid} · 退款额 ¥${refunded} · 净额 ¥${paid-refunded}</p></div><section class="card"><h2>交易流水</h2>${ledger.map(entry => `<p>${shows[entry.show].title} · ${entry.seat} · ${entry.action === "PAY" ? "支付" : "退款"} · ¥${entry.price}</p>`).reverse().join("") || "<p>暂无流水。</p>"}</section>`;
+  }
+}
+
+document.addEventListener("submit", event => {
+  if (event.target.id !== "search") return;
+  event.preventDefault();
+  keyword = new FormData(event.target).get("q").trim();
+  render();
+});
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const {page:next,show,seat,price,order:index} = button.dataset;
+  if (next) {
+    page = next;
+    status.textContent = "";
+  } else if (show !== undefined) {
+    showIndex = Number(show);
+    page = "show";
+  } else if (seat) {
+    orders.push({show:showIndex,seat,price:Number(price),state:"held"});
+    status.textContent = "已锁定座位，可在订单中模拟支付。";
+    page = "orders";
+  } else if (index !== undefined) {
+    const order = orders[Number(index)];
+    const paying = order.state === "held";
+    order.state = paying ? "paid" : "refunded";
+    ledger.push({...order,action:paying ? "PAY" : "REFUND"});
+    status.textContent = paying ? "模拟支付成功。" : "模拟退款成功，座位已开放。";
+  } else return;
+  render();
+});
+render();
+</script>
+</html>

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>现场票务</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,"Microsoft YaHei",sans-serif;background:#11121a;color:#f5f2ee;--accent:#e2ff83;--panel:#1d202b}
+*{box-sizing:border-box}body{margin:0}header{border-bottom:1px solid #ffffff22}nav,main{max-width:1120px;margin:auto;padding:20px 24px}nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap}.brand{font-size:1.3rem;font-weight:800;margin-right:auto;color:var(--accent)}a{color:inherit}nav a{text-decoration:none}.hero{padding:56px 32px;margin:10px 0 30px;background:radial-gradient(ellipse at 85% 25%,#703d75,transparent 58%),linear-gradient(125deg,#222937,#361f4c);border-radius:24px}h1{font-size:clamp(2rem,6vw,4rem);margin:0 0 18px;line-height:1.1}h2,h3{margin-top:0}p{line-height:1.6}.muted{color:#c5c3d3}.card{background:var(--panel);border:1px solid #ffffff18;border-radius:16px;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}.card a,button{display:inline-block;border:0;border-radius:8px;padding:9px 13px;background:var(--accent);color:#1b2311;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}.inline{display:inline}.quiet{background:#36394a;color:#fff}input{background:#12141d;color:#fff;border:1px solid #ffffff40;border-radius:8px;padding:10px;font:inherit;max-width:100%}label{display:block;margin:0 0 12px}label input{display:block;margin-top:4px;width:100%}.narrow{max-width:460px}.notice{padding:12px 16px;background:#323f2a;border-radius:8px;margin-bottom:16px}.stage{text-align:center;padding:12px;background:#623b74;border-radius:10px;margin-bottom:20px}.seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}.seats button{width:100%;height:100%}.seats button:disabled{background:#393b48;color:#ddd;cursor:default}.seats button.sold{background:#60394b}.seats small{display:block}section{margin:22px 0}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:10px;border-bottom:1px solid #ffffff22;white-space:nowrap}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+select{background:#12141d;color:#fff;border:1px solid #ffffff40;border-radius:8px;padding:10px;font:inherit}.filters,.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.actions form{margin:0}.inventory{font-variant-numeric:tabular-nums}.rename input{width:160px}
+</style>
+<header><nav aria-label="主导航">
+<a class="brand" href="{{ url_for('home') }}">现场票务</a>
+<a href="{{ url_for('home') }}">演出</a>
+{% if session.role == 'USER' %}<a href="{{ url_for('home',saved=1) }}">我的收藏</a><a href="{{ url_for('orders') }}">我的订单</a>{% endif %}
+{% if session.role == 'ADMIN' %}<a href="{{ url_for('admin') }}">管理后台</a>{% endif %}
+{% if session.uid %}
+<span>{{ session.name }}</span><form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">退出</button></form>
+{% else %}
+<a href="{{ url_for('account',mode='login') }}">登录</a><a href="{{ url_for('account',mode='register') }}">注册</a>
+{% endif %}
+</nav></header>
+<main>
+{% for message in get_flashed_messages() %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+{% if page == 'home' %}
+<div class="hero"><h1>{{ '我的收藏' if saved else '探索近期演出' }}</h1>
+<form method="get" class="filters"><input name="q" aria-label="演出、艺人或城市" placeholder="演出、艺人或城市" value="{{ keyword }}">
+<select name="city" aria-label="城市"><option value="">全部城市</option>{% for item in cities %}<option {% if item.city == city %}selected{% endif %}>{{ item.city }}</option>{% endfor %}</select>
+{% if saved %}<input type="hidden" name="saved" value="1">{% endif %}<button>搜索</button></form></div>
+<div class="grid">{% for item in shows %}<article class="card">
+<p class="muted">{{ item.city }} · {{ item.starts_at|show_time('%m月%d日 %H:%M') }}</p>
+<h2>{{ item.title }}</h2><p>{{ item.artist }} · {{ item.venue }}</p><p>¥{{ item.price }} 起</p>
+<div class="actions"><a href="{{ url_for('show',show_id=item.id) }}">查看座位</a>
+{% if session.role == 'USER' %}<form method="post" action="{{ url_for('favorite',show_id=item.id) }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="remove" value="{{ 1 if item.saved else 0 }}"><input type="hidden" name="saved" value="{{ 1 if saved else 0 }}">
+<button class="quiet">{{ '取消收藏' if item.saved else '收藏' }}</button></form>{% endif %}</div>
+</article>{% else %}<p>没有找到符合条件的演出。</p>{% endfor %}</div>
+{% elif page in ('login','register') %}
+<h1>{{ '登录' if page == 'login' else '注册' }}</h1>
+<form class="card narrow" method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>用户名<input name="username" required minlength="3" maxlength="50" autocomplete="username"></label>
+<label>密码<input type="password" name="password" required minlength="8" maxlength="128" autocomplete="{{ 'current-password' if page == 'login' else 'new-password' }}"></label>
+<button>{{ '登录' if page == 'login' else '注册' }}</button></form>
+{% elif page == 'show' %}
+<h1>{{ show.title }}</h1><p>{{ show.artist }} · {{ show.city }} · {{ show.venue }} · {{ show.starts_at|show_time('%Y-%m-%d %H:%M') }}</p>
+{% if not session.uid %}<p><a href="{{ url_for('account',mode='login') }}">登录后选座</a></p>{% endif %}
+<div class="stage">舞台</div>
+{% for tier,seats_in_tier in seats|groupby('tier',case_sensitive=true) %}
+<section class="card"><h2>{{ tier }} 档</h2><div class="seats">
+{% for seat in seats_in_tier %}
+<form method="post" action="{{ url_for('book',seat_id=seat.id) }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button {% if seat.state == '售出' %}class="sold"{% endif %} {% if session.role != 'USER' or seat.state != '可选' %}disabled{% endif %}>
+{{ seat.label }}<small>{{ '¥' ~ seat.price if seat.state == '可选' else seat.state }}</small></button></form>
+{% endfor %}</div></section>
+{% endfor %}
+{% elif page == 'orders' %}
+<h1>我的订单</h1>
+{% set states = {'HELD':'待支付','PAID':'已支付','REFUNDED':'已退票','EXPIRED':'已关闭'} %}
+<div class="grid">{% for order in orders %}<article class="card">
+<h2>{{ order.title }}</h2><p>{{ order.label }} · ¥{{ order.amount }} · {{ states[order.status] }}</p>
+{% if order.status == 'HELD' %}<p>支付截止（UTC+8）<br>{{ order.expires_at }}</p>{% endif %}
+{% if order.status == 'HELD' or (order.status == 'PAID' and order.upcoming) %}
+{% set action = 'pay' if order.status == 'HELD' else 'refund' %}<div class="actions">
+<form method="post" action="{{ url_for('update_order',order_id=order.id,action=action) }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ '模拟支付' if action == 'pay' else '模拟退票' }}</button></form>
+{% if order.status == 'HELD' %}<form method="post" action="{{ url_for('update_order',order_id=order.id,action='cancel') }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">取消订单</button></form>{% endif %}</div>
+{% endif %}
+</article>{% else %}<p>暂无订单。</p>{% endfor %}</div>
+{% elif page == 'admin' %}
+<h1>管理后台</h1>
+<section class="card"><h2>发布场次</h2><form method="post" action="{{ url_for('add_show') }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="grid">
+{% for key,label in [('title','演出名称'),('artist','艺人'),('venue','场馆'),('city','城市')] %}
+<label>{{ label }}<input name="{{ key }}" required></label>{% endfor %}
+<label>开演时间（UTC+8）<input type="datetime-local" name="starts" required></label></div>
+<div class="grid">{% for code in ('VIP','A','B') %}<div>
+<label>{{ code }} 票价<input name="{{ code }}_price" type="number" min=".01" max="999999" step=".01" required></label>
+<label>{{ code }} 座位数<input name="{{ code }}_count" type="number" min="1" max="60" required></label></div>{% endfor %}</div>
+<button>发布</button></form></section>
+<section class="card scroll"><h2>场次管理</h2><table><thead><tr><th>演出名称</th><th>时间</th><th>状态</th><th>余座 / 锁定 / 已售</th><th>操作</th></tr></thead><tbody>
+{% for show in shows %}<tr><td>
+<form class="actions rename" method="post" action="{{ url_for('update_show',show_id=show.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input aria-label="演出名称" name="title" value="{{ show.title }}" maxlength="120" required><button class="quiet">保存</button></form>
+</td><td>{{ show.starts_at }}</td><td>{{ '已结束' if not show.upcoming else ('已上架' if show.listed else '已下架') }}</td>
+<td class="inventory">{{ show.capacity-show.held-show.sold }} / {{ show.held }} / {{ show.sold }}</td><td>
+{% if show.upcoming %}<form method="post" action="{{ url_for('unlist' if show.listed else 'relist',show_id=show.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">{{ '下架' if show.listed else '重新上架' }}</button></form>{% endif %}
+</td></tr>{% endfor %}</tbody></table></section>
+<section class="card scroll"><h2>每日营收</h2><table><thead><tr><th>交易日</th><th>演出</th><th>支付额</th><th>退款额</th><th>净额</th></tr></thead><tbody>
+{% for row in revenue %}<tr><td>{{ row.trade_date }}</td><td>{{ row.title }}</td><td>{{ row.gross }}</td><td>{{ row.refunds }}</td><td>{{ row.net }}</td></tr>{% else %}<tr><td colspan="5">暂无交易</td></tr>{% endfor %}
+</tbody></table></section>
+<section class="card scroll"><h2>最近交易流水</h2><table><thead><tr><th>时间</th><th>订单</th><th>用户</th><th>凭证</th><th>金额</th></tr></thead><tbody>
+{% for row in ledger %}<tr><td>{{ row.recorded_at }}</td><td>{{ row.order_id }}</td><td>{{ row.username }}</td><td>{{ row.kind }}</td><td>{{ row.amount }}</td></tr>{% else %}<tr><td colspan="5">暂无流水</td></tr>{% endfor %}
+</tbody></table></section>
+{% else %}
+<h1>操作未完成</h1><p>{{ message }}</p><a href="{{ url_for('home') }}">返回演出列表</a>
+{% endif %}
+</main>
+</html>
