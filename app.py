@@ -58,7 +58,7 @@ def conflict(error):
 @app.errorhandler(OperationalError)
 def unavailable(error):
     app.logger.error("Database request failed (%s)", error.args[0])
-    return render_template("site.html", page="error", message="数据库暂时无法处理请求，请稍后重试。"), 503
+    return render_template("site.html", page="error", message="The database is temporarily unavailable. Please try again."), 503
 
 
 @app.get("/")
@@ -114,19 +114,19 @@ def account(mode):
     name = request.form.get("username", "").strip()
     password = request.form.get("password", "")
     if not 3 <= len(name) <= 50 or not 8 <= len(password) <= 128:
-        raise Conflict("用户名需为 3–50 个字符，密码需为 8–128 个字符。")
+        raise Conflict("Use 3 to 50 characters for the username and 8 to 128 for the password.")
     if mode == "register":
         try:
             with transaction() as cursor:
                 cursor.execute("INSERT INTO users(username,password_hash) VALUES(%s,%s)",
                                (name, generate_password_hash(password)))
         except IntegrityError as error:
-            raise Conflict("用户名已存在。") from error
-        flash("注册成功，请登录。")
+            raise Conflict("This username is already in use.") from error
+        flash("Account created. Please sign in.")
         return redirect(url_for("account", mode="login"))
     users = query("SELECT * FROM users WHERE username=%s", (name,))
     if not users or not check_password_hash(users[0]["password_hash"], password):
-        raise Conflict("用户名或密码错误。")
+        raise Conflict("Invalid username or password.")
     session.clear()
     session.update(uid=users[0]["id"], role=users[0]["role"], name=users[0]["username"])
     return redirect(url_for("admin" if session["role"] == "ADMIN" else "home"))
@@ -149,8 +149,8 @@ def show(show_id):
         abort(404)
     seats = query(
         """SELECT s.id,s.label,s.tier,t.price,
-           CASE WHEN o.status='PAID' THEN '售出' WHEN o.expires_at>NOW() THEN '锁定'
-           ELSE '可选' END AS state
+           CASE WHEN o.status='PAID' THEN 'Sold' WHEN o.expires_at>NOW() THEN 'Held'
+           ELSE 'Available' END AS state
            FROM seats s JOIN tiers t ON (t.show_id,t.code)=(s.show_id,s.tier)
            LEFT JOIN orders o ON o.active_seat=s.id WHERE s.show_id=%s ORDER BY s.id""", (show_id,),
     )
@@ -160,7 +160,7 @@ def show(show_id):
 @app.post("/seats/<int:seat_id>/reserve")
 def book(seat_id):
     reserve(require("USER"), seat_id)
-    flash("座位已锁定，请在订单到期前完成模拟支付。")
+    flash("Seat held. Complete the simulated payment before the hold expires.")
     return redirect(url_for("orders"))
 
 
@@ -181,7 +181,7 @@ def update_order(order_id, action):
     if action not in {"pay", "refund", "cancel"}:
         abort(404)
     change_order(require("USER"), order_id, action)
-    flash({"pay": "模拟支付成功。", "refund": "模拟退款成功。", "cancel": "订单已取消，座位已释放。"}[action])
+    flash({"pay": "Simulated payment completed.", "refund": "Simulated refund completed.", "cancel": "Order canceled and seat released."}[action])
     return redirect(url_for("orders"))
 
 
@@ -209,7 +209,7 @@ def add_show():
     require("ADMIN")
     fields = [request.form.get(key, "").strip() for key in ("title", "artist", "venue", "city")]
     if any(not 1 <= len(value) <= limit for value, limit in zip(fields, (120, 100, 100, 80))):
-        raise Conflict("请填写有效的演出、艺人、场馆与城市。")
+        raise Conflict("Enter a valid show title, artist, venue, and city.")
     try:
         starts = datetime.strptime(request.form.get("starts", ""), "%Y-%m-%dT%H:%M")
         tiers = [(code, Decimal(request.form[f"{code}_price"]), int(request.form[f"{code}_count"]))
@@ -220,12 +220,12 @@ def add_show():
         ):
             raise ValueError
     except (ValueError, ArithmeticError, KeyError) as error:
-        raise Conflict("请输入未来场次、有效票价和每档 1–60 个座位。") from error
+        raise Conflict("Choose a future start time, valid prices, and 1 to 60 seats per tier.") from error
     try:
         publish(*fields, starts, tiers)
     except IntegrityError as error:
-        raise Conflict("该场馆的同一开始时间已有场次。") from error
-    flash("场次及座位已发布。")
+        raise Conflict("This venue already has a show at that time.") from error
+    flash("Show and seats published.")
     return redirect(url_for("admin"))
 
 
@@ -242,10 +242,10 @@ def update_show(show_id):
     require("ADMIN")
     title = request.form.get("title", "").strip()
     if not 1 <= len(title) <= 120:
-        raise Conflict("请输入 1–120 个字符的演出名称。")
+        raise Conflict("Enter a show title of 1 to 120 characters.")
     with transaction() as cursor:
         cursor.execute("UPDATE shows SET title=%s WHERE id=%s", (title, show_id))
-    flash("演出名称已保存。")
+    flash("Show title saved.")
     return redirect(url_for("admin"))
 
 
@@ -255,8 +255,8 @@ def relist(show_id):
     with transaction() as cursor:
         if not cursor.execute("UPDATE shows SET listed=1 WHERE id=%s AND listed=0 AND starts_at>NOW()",
                               (show_id,)):
-            raise Conflict("仅未来的已下架场次可以重新上架。")
-    flash("场次已重新上架。")
+            raise Conflict("Only unlisted upcoming shows can be relisted.")
+    flash("Show relisted.")
     return redirect(url_for("admin"))
 
 
@@ -280,15 +280,15 @@ def create_admin(username, password):
 def load_demo_shows():
     starts = datetime.now(CHINA).replace(tzinfo=None, hour=19, minute=30, second=0, microsecond=0)
     for days, title, artist, venue, city in [
-        (14, "夜游频率", "潮汐电台", "港湾剧场", "香港"),
-        (21, "城市回声", "远光乐队", "南岸音乐厅", "深圳"),
-        (28, "余音计划", "白昼合奏", "西岸演艺中心", "广州"),
-        (17, "野生信号", "石阶乐团", "南岸音乐厅", "深圳"),
-        (24, "薄雾来信", "雾港四重奏", "九龙艺术厅", "香港"),
-        (31, "多云漫游", "玻璃海", "西岸演艺中心", "广州"),
-        (34, "南风吹来", "青屿乐团", "海湾音乐厅", "珠海"),
-        (38, "日落巡游", "南方列车", "海上剧场", "澳门"),
-        (42, "岛屿之后", "灯塔计划", "海湾音乐厅", "珠海"),
+        (14, "Night Frequency", "Tidal Radio", "Harbour Theatre", "Hong Kong"),
+        (21, "City Echoes", "High Beam", "South Bank Concert Hall", "Shenzhen"),
+        (28, "Aftertones", "Daylight Ensemble", "West Bank Arts Centre", "Guangzhou"),
+        (17, "Wild Signals", "Stone Steps", "South Bank Concert Hall", "Shenzhen"),
+        (24, "Letters in the Mist", "Fog Harbour Quartet", "Kowloon Arts Hall", "Hong Kong"),
+        (31, "Cloud Drift", "Glass Sea", "West Bank Arts Centre", "Guangzhou"),
+        (34, "Southern Breeze", "Green Isle Band", "Bay Concert Hall", "Zhuhai"),
+        (38, "Sunset Parade", "Southern Train", "Seafront Theatre", "Macao"),
+        (42, "Beyond the Islands", "Lighthouse Project", "Bay Concert Hall", "Zhuhai"),
     ]:
         if query(
             """SELECT s.id FROM shows s JOIN venues v ON v.id=s.venue_id

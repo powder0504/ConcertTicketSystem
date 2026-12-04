@@ -11,7 +11,7 @@ def lock_seat(cursor, seat_id):
     cursor.execute("SELECT id,show_id,tier FROM seats WHERE id=%s FOR UPDATE", (seat_id,))
     seat = cursor.fetchone()
     if seat is None:
-        raise Conflict("座位不存在。")
+        raise Conflict("Seat not found.")
     return seat
 
 
@@ -24,14 +24,14 @@ def reserve(user_id, seat_id):
         )
         show = cursor.fetchone()
         if not (show["listed"] and show["upcoming"]):
-            raise Conflict("该场次已停止接受新订单。")
+            raise Conflict("This show is no longer accepting new orders.")
         cursor.execute(
             "UPDATE orders SET status='EXPIRED' WHERE active_seat=%s "
             "AND status='HELD' AND expires_at<=NOW()", (seat_id,),
         )
         cursor.execute("SELECT id FROM orders WHERE active_seat=%s FOR UPDATE", (seat_id,))
         if cursor.fetchone():
-            raise Conflict("座位已被占用，请重新选座。")
+            raise Conflict("This seat is unavailable. Select another seat.")
         order_id = uuid4().hex
         cursor.execute(
             """INSERT INTO orders(id,user_id,seat_id,amount,expires_at)
@@ -49,7 +49,7 @@ def change_order(user_id, order_id, action):
         cursor.execute("SELECT seat_id FROM orders WHERE id=%s AND user_id=%s", (order_id, user_id))
         order = cursor.fetchone()
         if order is None:
-            raise Conflict("订单不存在。")
+            raise Conflict("Order not found.")
         seat = lock_seat(cursor, order["seat_id"])
         cursor.execute(
             """SELECT o.status,o.expires_at<=NOW() AS expired,s.starts_at<=NOW() AS started
@@ -66,10 +66,10 @@ def change_order(user_id, order_id, action):
             # Both cancellation and timeout release an unpaid hold without a ledger entry.
             new_status = "EXPIRED"
         else:
-            raise Conflict("当前订单状态无法执行此操作。")
+            raise Conflict("This action is unavailable for the current order status.")
         cursor.execute("UPDATE orders SET status=%s WHERE id=%s", (new_status, order_id))
     if expired:
-        raise Conflict("订单已超时，座位已释放。")
+        raise Conflict("The hold expired and the seat was released.")
 
 
 def expire_orders():

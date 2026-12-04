@@ -1,4 +1,4 @@
-"""Build the course PDF with ReportLab and a Chinese TrueType font."""
+"""Build the course PDF with ReportLab and a TrueType font."""
 import argparse
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -14,14 +14,14 @@ from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, 
 
 
 def build(font, destination=None):
-    pdfmetrics.registerFont(TTFont("Chinese", font, subfontIndex=0))
+    pdfmetrics.registerFont(TTFont("ReportText", font, subfontIndex=0))
     ink = colors.HexColor("#192842")
     styles = {
-        name: ParagraphStyle(name, fontName="Chinese", fontSize=size, leading=leading,
-                             textColor=ink, wordWrap="CJK", alignment=TA_LEFT, spaceAfter=after)
+        name: ParagraphStyle(name, fontName="ReportText", fontSize=size, leading=leading,
+                             textColor=ink, alignment=TA_LEFT, spaceAfter=after)
         for name, size, leading, after in [
-            ("title", 26, 35, 15), ("heading", 15, 22, 7), ("body", 10.5, 17.8, 9),
-            ("cell", 9.5, 15, 0),
+            ("title", 26, 35, 15), ("heading", 15, 22, 7), ("body", 10.5, 15, 7),
+            ("cell", 9.5, 13, 0),
         ]
     }
     story = []
@@ -41,26 +41,26 @@ def build(font, destination=None):
         ]))
         story.extend([widget, Spacer(1, 12)])
 
-    write("演唱会抢票管理系统", "title")
+    write("Concert Ticket Booking System", "title")
     write("DSC5003 Storing and Retrieving Data  |  C61  |  Group 10")
-    write("Track 1 · 数据库应用开发 · Flask 与 MySQL 8.0")
-    write("1  项目概述", "heading")
-    write("热门演出的多个观众可能同时争抢同一座位。系统需要在显示余座的同时保护库存，在退款后重新开放座位，并让场馆方按交易日期追溯营收。应用面向观众及场馆票务管理员，覆盖演出检索、可视化选座、模拟支付、退票、发布与下架、财务查询。")
-    write("2  小组信息与贡献", "heading")
-    table([("组员", "本科专业", "个人贡献"),
-           *[(name, "待成员确认", "待成员按实际工作确认") for name in
+    write("Track 1 | Database Application Development | Flask and MySQL 8.0")
+    write("1  Project Overview", "heading")
+    write("Concert ticketing requires accurate seat availability when several customers request the same seat. This system supports search, seat selection, simulated payments and refunds, and show administration. The database preserves order history and records financial events by transaction date.")
+    write("2  Team and Contributions", "heading")
+    table([("Team member", "Undergraduate major", "Contribution"),
+           *[(name, "To be confirmed", "To be confirmed by the team") for name in
              ("Xingyu Chen", "Rui Fu", "Siyu Liu", "Peidong Gan", "Yuxuan Zhang")]],
           [146, 122, 231])
-    write("姓名来自 Group 10 提案。提交前由成员确认本科专业、实际职责和可核验成果。")
-    write("3  系统架构", "heading")
-    table([("客户端", "Web 层", "事务服务", "持久化"),
-           ("浏览器表单 / Jinja 页面", "Flask 路由 / 会话 / CSRF",
-            "选座、支付、退款、发布", "PyMySQL / MySQL InnoDB")], [120, 120, 130, 129])
-    write("Flask 通过 PyMySQL 连接 MySQL 8.0，业务表采用 InnoDB。schema.sql 定义表、索引、营收视图以及支付和退款触发器。课程功能演示与并发实验均使用 MySQL。")
+    write("The team roster follows the Group 10 proposal. Confirm majors and individual contributions before submission.")
+    write("3  Architecture", "heading")
+    table([("Client", "Web layer", "Transaction logic", "Database"),
+           ("Browser forms and Jinja templates", "Flask routes, sessions and CSRF",
+            "Reservations, payments, refunds and publishing", "MySQL InnoDB via PyMySQL")], [120, 120, 130, 129])
+    write("MySQL 8.0 is the primary database. schema.sql defines the tables, indexes, revenue view, and payment and refund triggers. The coursework demonstration and concurrency experiments use MySQL.")
 
     story.append(PageBreak())
-    write("数据库设计", "title")
-    write("4  实体关系及约束", "heading")
+    write("Database Design", "title")
+    write("4  Entity Relationships", "heading")
     diagram = Drawing(499, 99)
     nodes = {"artists": (0, 70), "venues": (0, 24), "shows": (82, 47),
              "tiers": (164, 47), "seats": (246, 47), "orders": (328, 47),
@@ -76,79 +76,79 @@ def build(font, destination=None):
     for label, (x, y) in nodes.items():
         diagram.add(Rect(x, y, 66, 20, rx=4, ry=4, fillColor=colors.HexColor("#eef3fd"),
                          strokeColor=colors.HexColor("#b3c5e0")))
-        diagram.add(String(x + 33, y + 7, label, fontName="Chinese",
+        diagram.add(String(x + 33, y + 7, label, fontName="ReportText",
                            fontSize=8, textAnchor="middle", fillColor=ink))
     story.append(diagram)
-    table([("父实体", "关系", "子实体及关联"),
-           ("artists / venues", "各 1 → N", "shows.artist_id / shows.venue_id"),
-           ("shows", "1 → N", "tiers.show_id"),
-           ("tiers", "1 → N", "seats.(show_id, tier) → tiers.(show_id, code)"),
-           ("seats / users", "各 1 → N", "orders.seat_id / orders.user_id"),
-           ("orders", "1 → 0..2", "transactions.order_id，单订单每种流水至多一条"),
-           ("users / shows", "各 1 → N", "favorites 的联合主键保证同一用户只收藏一次")],
+    table([("Parent entities", "Cardinality", "Foreign keys and constraints"),
+           ("artists / venues", "1 to many each", "shows.artist_id / shows.venue_id"),
+           ("shows", "1 to many", "tiers.show_id"),
+           ("tiers", "1 to many", "seats.(show_id, tier) references tiers.(show_id, code)"),
+           ("seats / users", "1 to many each", "orders.seat_id / orders.user_id"),
+           ("orders", "1 to 0–2", "transactions.order_id, at most one event of each type"),
+           ("users / shows", "1 to many each", "favorites uses a composite primary key")],
           [137, 94, 268])
-    write("艺人与场馆字典集中维护名称，场次引用两者。票价依赖完整的场次与档位键，座位只引用对应档位。核心业务实体按第三范式组织。订单金额保存成交快照，流水金额保存记账凭证，历史金额有独立业务含义。active_seat 是从订单状态及座位计算的生成列，由 MySQL 自动维护。")
-    write("5  状态与一致性", "heading")
-    table([("状态转换", "业务条件", "座位与流水"),
-           ("创建 → HELD", "场次开售，座位可用", "占位不超过十分钟，且截止于开演"),
-           ("HELD → PAID", "本人操作，尚未到期", "保留占位，触发 PAY"),
-           ("PAID → REFUNDED", "本人操作，开演前", "释放座位，触发 REFUND"),
-           ("HELD → EXPIRED", "超时或主动取消", "释放座位，无支付或退款流水")],
+    write("Artists and venues are stored separately from shows. Prices depend on the show and tier. The reservation amount preserves the price at booking, and transaction amounts record individual financial events. MySQL derives active_seat from the order state and seat identifier.")
+    write("5  Order States and Consistency", "heading")
+    table([("Transition", "Condition", "Seat and ledger effect"),
+           ("New to HELD", "Listed show, available seat", "Hold lasts up to ten minutes and ends by showtime"),
+           ("HELD to PAID", "Owner pays before expiry", "Retain allocation and record PAY"),
+           ("PAID to REFUNDED", "Owner refunds before showtime", "Release seat and record REFUND"),
+           ("HELD to EXPIRED", "Timeout or cancellation", "Release seat without a financial entry")],
           [144, 144, 211])
-    write("订票、支付、退款和定时回收统一先锁座位，再处理订单。同座位由 FOR UPDATE 串行化，UNIQUE(active_seat) 额外约束每个座位最多有一个有效占位。发布事务原子写入场次和全部座位。下架只停止新订票，保留订单与审计轨迹。")
-    write("营收视图按演出和流水日期聚合。支付日确认销售额，退款日确认冲减，当日净额等于当日支付额减当日退款额。跨日退款可使退款日净额为负。")
+    write("Reservation and order updates lock the seat first. FOR UPDATE serializes competing requests for the same seat. UNIQUE(active_seat) enforces one active order per seat. Publishing a show inserts its seats in the same transaction. Unlisting stops new reservations and preserves order history.")
+    write("The revenue view groups ledger entries by show and transaction date. Net revenue equals payments less refunds. A refund on a later date reduces net revenue on the refund date.")
 
     story.append(PageBreak())
-    write("查询与评估", "title")
-    write("6  关键查询和索引", "heading")
-    table([("查询", "SQL 片段及访问路径"),
-           ("有效占位", "SELECT id FROM orders WHERE active_seat = ?。唯一索引点查。"),
-           ("个人订单", "WHERE o.user_id = ? ORDER BY o.created_at DESC, o.id DESC。user_history 支持用户过滤及时间前缀；同秒按 id 排序。"),
-           ("超时扫描", "WHERE status='HELD' AND expires_at<=NOW()。expiry_scan 支持等值加范围。"),
-           ("每日营收", "SELECT * FROM daily_revenue WHERE show_id = ?。流水与订单、座位关联，按场次及日期聚合。")],
+    write("Queries and Evaluation", "title")
+    write("6  Queries and Indexes", "heading")
+    table([("Query", "SQL and access path"),
+           ("Active seat", "SELECT id FROM orders WHERE active_seat = ?. Unique-index lookup."),
+           ("Order history", "Filter by user_id and sort by created_at and id. user_history indexes the user and creation time."),
+           ("Expired holds", "Filter by HELD status and expires_at <= NOW(). expiry_scan supports equality and range filters."),
+           ("Daily revenue", "SELECT * FROM daily_revenue WHERE show_id = ?. The view joins the ledger, orders and seats.")],
           [112, 387])
-    write("公开场次查询使用列出状态与开演时间索引进行候选过滤。标题、艺人和城市的 LOCATE 子串匹配需要逐个检查候选，演出规模扩大时可评估专用搜索索引。")
-    write("7  实验设置与实测", "heading")
-    write("Windows 本机，Python 3.12、MySQL 8.0.46。每组新建合成场次和用户，线程通过屏障同时请求同一个座位。单次耗时包含建连及等待数据库事务。P95 使用最近秩法。")
-    table([("线程数", "成功", "冲突", "中位数（ms）", "P95（ms）"),
+    write("The listing query uses publication status and show time to narrow the candidate set. Title, artist and city substring filters evaluate LOCATE on those candidates.")
+    write("7  Experimental Setup and Results", "heading")
+    write("The tests ran on Windows with Python 3.12 and MySQL 8.0.46. Each run used synthetic users synchronized at a barrier to request one seat. Latency includes connection setup and transaction waiting. The 95th percentile uses the nearest-rank method.")
+    table([("Threads", "Successes", "Conflicts", "Median (ms)", "P95 (ms)"),
            ("10", "1", "9", "364.64", "373.40"),
            ("25", "1", "24", "863.04", "909.83"),
            ("50", "1", "49", "1719.86", "1804.89")], [86, 81, 81, 130, 121])
-    write("三组均通过订单归属、重复退款、流水唯一性、退款重订、超时回收、页面权限与下架验证。EXPLAIN 对有效座位返回 const，使用 active_seat 索引，估计读取 1 行。")
-    write("测试覆盖单热点座位，每个并发档位执行一轮。数据可以说明该条件下的正确性及响应成本，生产容量还需要多场次、多请求类型和重复采样。")
+    write("Each run also checked order ownership, duplicate refunds, ledger entries, rebooking, expiry, access permissions, and unlisting. EXPLAIN reported const access through active_seat with one estimated row.")
+    write("Each concurrency level was measured once against one contested seat. These observations establish behavior under that workload. Estimating deployment capacity would require repeated trials and mixed workloads.")
 
     story.append(PageBreak())
-    write("实现取舍与提交资料", "title")
-    write("8  难点与经验", "heading")
-    write("铁路系统的位图表达一张座位跨多个运行区间的占用。演唱会座位在同一场次只对应一个占用权。采用逐座位行锁后，不同座位可独立处理，数据库可以直接约束活动订单的唯一性。")
-    write("订单先占位后支付，因此支付触发器监听状态更新。若直接统计订单当前状态，跨日退款会改变历史展示。以流水日期为准保留了实际的记账轨迹。")
-    write("支付和退款为内部模拟。场次发布时按档位生成座位，超时占位可在重订时释放，也可通过命令行批量回收。")
-    write("补充演示采用 SQLite，便于在缺少 MySQL 服务的电脑上试用页面。双击启动完整系统.bat 即可运行，数据保存在 concert-demo.sqlite3。报告中的行锁验证和实验数据均来自 MySQL。")
-    write("9  参考材料", "heading")
-    write("火车站售票管理系统《设计报告》，项目内 23 页版本，及同目录 Flask / MySQL 源代码。复用其连接工厂与事务边界思路，重构演出域的数据模型和订单流程。")
-    write("《演唱会抢票管理系统_设计报告》，用户提供的设计参考。本文按完成的程序修正触发时机、财务口径、库存模型和下架行为。")
-    write("《5003项目要求》与《TeamForming_Group 10》，用于提交结构与小组信息。")
-    write("10  提交链接", "heading")
-    table([("交付物", "访问方式"),
-           ("在线源码仓库", "https://github.com/powder0504/ConcertTicketSystem"),
-           ("5–8 分钟演示视频", "待录制并填入可访问视频链接"),
-           ("本地源码与复现说明", "ConcertTicketSystem/README.md")], [150, 349])
+    write("Design Discussion and Submission", "title")
+    write("8  Design Decisions", "heading")
+    write("The reference railway system represents occupancy across journey segments. For a concert, a seat has a single allocation per show. Locking the seat row allows independent seats to be handled concurrently and supports a direct uniqueness constraint.")
+    write("The payment trigger runs when an order changes from HELD to PAID. Reporting by ledger date preserves the original payment date when a refund is issued later.")
+    write("Payments and refunds are simulated. Expired holds can be released when a seat is rebooked or through the command-line expiry routine.")
+    write("SQLite provides a supplementary local demonstration via start-sqlite.bat. The application stores demonstration data in concert-demo.sqlite3. The coursework implementation and reported experiments use MySQL.")
+    write("9  Project References", "heading")
+    write("Railway Station Ticketing System Design Report and accompanying Flask/MySQL source code. The project adapted the connection factory and transaction boundaries.")
+    write("Concert Ticket Booking System Design Report. The implementation refines the inventory model, trigger conditions and revenue accounting described in the design.")
+    write("DSC5003 Project Requirements and Group 10 Team Proposal. These documents inform the submission structure and team roster.")
+    write("10  Submission Materials", "heading")
+    table([("Deliverable", "Access"),
+           ("Source repository", "https://github.com/powder0504/ConcertTicketSystem"),
+           ("5–8 minute recording", "Video link to be supplied by the team"),
+           ("Reproduction guide", "ConcertTicketSystem/README.md")], [150, 349])
 
     def footer(canvas, doc):
-        canvas.setFont("Chinese", 9)
+        canvas.setFont("ReportText", 9)
         canvas.setFillColor(ink)
         canvas.drawString(48, 29, "DSC5003  /  Group 10")
         canvas.drawRightString(A4[0] - 48, 29, str(doc.page))
 
-    destination = destination or Path(__file__).with_name("Group10-report.pdf")
+    destination = destination or Path(__file__).with_name("Group10-English-report.pdf")
     SimpleDocTemplate(str(destination), pagesize=A4, leftMargin=42, rightMargin=42,
-                      topMargin=42, bottomMargin=48, title="演唱会抢票管理系统",
+                      topMargin=42, bottomMargin=48, title="Concert Ticket Booking System",
                       author="DSC5003 Group 10").build(story, onFirstPage=footer, onLaterPages=footer)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--font", default="C:/Windows/Fonts/msyh.ttc")
+    parser.add_argument("--font", default="C:/Windows/Fonts/arial.ttf")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     build(args.font, args.output)
