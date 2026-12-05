@@ -60,7 +60,7 @@ $env:DB_ENGINE = "mysql"
 .\.venv\Scripts\python.exe test_concurrency.py --workers 50
 ```
 
-Each group competes for one seat. The expected result is one successful reservation. The script also checks expiry, refunds, rebooking, permissions, ledger totals, and index use. See the [course report](Group10-English-report.pdf) for the measured results and limitations.
+Each group competes for one seat. The expected result is one successful reservation. The script also checks expiry, refunds, rebooking, permissions, ledger totals, and index use. See the [course report](Group10-Submission-report.pdf) for the measured results and limitations.
 
 For the 5–8 minute course recording, demonstrate seat selection, simulated payment and refund, administrative inventory and ledger views, and the MySQL concurrency test.
 
@@ -77,6 +77,6 @@ On Windows, double-click `start-sqlite.bat` and open [the local demonstration](h
 | `schema.sql`, `schema_sqlite.sql` | MySQL schema and supplementary SQLite schema |
 | `start-mysql.bat`, `start-sqlite.bat`, `local_demo.py` | Local launch commands |
 | `test_concurrency.py` | Concurrency and integration checks |
-| `build_report.py` | Report source. Install ReportLab and run `python build_report.py --output Group10-English-report.pdf` to regenerate it. |
+| `build_report.py` | Report source. Install ReportLab and run `python build_report.py --output Group10-Submission-report.pdf` to regenerate it. |
 
-Complete the team majors, contributions, and recording link before submission. The source is available in the [project repository](https://github.com/powder0504/ConcertTicketSystem).
+The source is available in the [project repository](https://github.com/powder0504/ConcertTicketSystem).

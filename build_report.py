@@ -12,16 +12,19 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+VIDEO_URL = "https://portland-my.sharepoint.com/personal/ruifu8-c_my_cityu_edu_hk/_layouts/15/stream.aspx?id=%2Fpersonal%2Fruifu8%2Dc%5Fmy%5Fcityu%5Fedu%5Fhk%2FDocuments%2FDSC5003%5FGroup10%2Emp4&nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&ga=1&share=cQov0BdPkG%2DIQoENqBooPC3XEgUB4IDrtcSyi%2DOElKjL1c6Czg&referrer=StreamWebApp%2EWeb&referrerScenario=AddressBarCopied%2Eview%2E0f89352c%2De28d%2D4f7d%2D8f68%2Df886522348a1"
+
 
 def build(font, destination=None):
     pdfmetrics.registerFont(TTFont("ReportText", font, subfontIndex=0))
-    ink = colors.HexColor("#192842")
+    ink = colors.HexColor("#17283B")
+    rule = colors.HexColor("#CCD7E3")
     styles = {
         name: ParagraphStyle(name, fontName="ReportText", fontSize=size, leading=leading,
                              textColor=ink, alignment=TA_LEFT, spaceAfter=after)
         for name, size, leading, after in [
-            ("title", 26, 35, 15), ("heading", 15, 22, 7), ("body", 10.5, 15, 7),
-            ("cell", 9.5, 13, 0),
+            ("title", 25, 32, 13), ("heading", 14, 20, 6), ("body", 10.5, 15, 7),
+            ("meta", 9.5, 13, 5), ("cell", 9.5, 13, 0),
         ]
     }
     story = []
@@ -30,28 +33,32 @@ def build(font, destination=None):
         story.append(Paragraph(escape(text), styles[style]))
 
     def table(rows, widths):
-        cells = [[Paragraph(escape(value), styles["cell"]) for value in row] for row in rows]
+        cells = [[value if isinstance(value, Paragraph) else Paragraph(escape(value), styles["cell"])
+                  for value in row] for row in rows]
         widget = Table(cells, colWidths=widths, repeatRows=1, hAlign="LEFT")
         widget.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dce7fa")),
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f3f6fb")]),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E2EAF3")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F4F7FA")]),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-            ("LINEBELOW", (0, 0), (-1, 0), 0.6, colors.HexColor("#b3c5e0")),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.6, rule),
+            ("LINEBELOW", (0, -1), (-1, -1), 0.6, rule),
         ]))
         story.extend([widget, Spacer(1, 12)])
 
     write("Concert Ticket Booking System", "title")
-    write("DSC5003 Storing and Retrieving Data  |  C61  |  Group 10")
-    write("Track 1 | Database Application Development | Flask and MySQL 8.0")
+    write("DSC5003 Storing and Retrieving Data  |  C61  |  Group 10", "meta")
+    write("Track 1  |  Database Application Development  |  Flask and MySQL 8.0", "meta")
     write("1  Project Overview", "heading")
     write("Concert ticketing requires accurate seat availability when several customers request the same seat. This system supports search, seat selection, simulated payments and refunds, and show administration. The database preserves order history and records financial events by transaction date.")
     write("2  Team and Contributions", "heading")
-    table([("Team member", "Undergraduate major", "Contribution"),
-           *[(name, "To be confirmed", "To be confirmed by the team") for name in
-             ("Xingyu Chen", "Rui Fu", "Siyu Liu", "Peidong Gan", "Yuxuan Zhang")]],
-          [146, 122, 231])
-    write("The team roster follows the Group 10 proposal. Confirm majors and individual contributions before submission.")
+    table([("Team member", "Student No.", "Contribution"),
+           ("Peidong Gan", "60997167", "Led system design and development. Implemented the Flask application, MySQL schema, booking transactions, and financial reporting. Coordinated concurrency testing and integrated the report."),
+           ("Xingyu Chen", "60832373", "Defined requirements and documented the customer workflow."),
+           ("Rui Fu", "60240017", "Reviewed the relational design and prepared SQL queries for the demonstration."),
+           ("Siyu Liu", "60740903", "Tested booking, cancellation, refunds, and administrator permissions. Helped record concurrency results."),
+           ("Yuxuan Zhang", "61048132", "Coordinated the video demonstration and checked the README and submission materials.")],
+          [110, 78, 311])
     write("3  Architecture", "heading")
     table([("Client", "Web layer", "Transaction logic", "Database"),
            ("Browser forms and Jinja templates", "Flask routes, sessions and CSRF",
@@ -129,18 +136,23 @@ def build(font, destination=None):
     write("Concert Ticket Booking System Design Report. The implementation refines the inventory model, trigger conditions and revenue accounting described in the design.")
     write("DSC5003 Project Requirements and Group 10 Team Proposal. These documents inform the submission structure and team roster.")
     write("10  Submission Materials", "heading")
+    video = Paragraph(f'<link href="{escape(VIDEO_URL)}"><u>Watch the Group 10 demonstration</u></link>',
+                      styles["cell"])
     table([("Deliverable", "Access"),
            ("Source repository", "https://github.com/powder0504/ConcertTicketSystem"),
-           ("5–8 minute recording", "Video link to be supplied by the team"),
-           ("Reproduction guide", "ConcertTicketSystem/README.md")], [150, 349])
+           ("Reproduction guide", "ConcertTicketSystem/README.md"),
+           ("Demonstration video", video)], [150, 349])
 
     def footer(canvas, doc):
+        canvas.setStrokeColor(rule)
+        canvas.setLineWidth(0.6)
+        canvas.line(48, 43, A4[0] - 48, 43)
         canvas.setFont("ReportText", 9)
         canvas.setFillColor(ink)
         canvas.drawString(48, 29, "DSC5003  /  Group 10")
         canvas.drawRightString(A4[0] - 48, 29, str(doc.page))
 
-    destination = destination or Path(__file__).with_name("Group10-English-report.pdf")
+    destination = destination or Path(__file__).with_name("Group10-Submission-report.pdf")
     SimpleDocTemplate(str(destination), pagesize=A4, leftMargin=42, rightMargin=42,
                       topMargin=42, bottomMargin=48, title="Concert Ticket Booking System",
                       author="DSC5003 Group 10").build(story, onFirstPage=footer, onLaterPages=footer)
